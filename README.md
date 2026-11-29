@@ -59,6 +59,21 @@ Or just build and run from source directly:
 dotnet run --project src/cascctl -- <command> ...
 ```
 
+Run `cascctl --help` (or `cascctl <command> --help`, e.g. `cascctl extract --help`) at any time
+for the full, always-current list of commands and options - the reference below mirrors it, but
+the built-in help is generated directly from the same option definitions, so it can't drift.
+
+### Releases
+
+Every push to `main` (i.e. every merged PR) automatically creates a
+[GitHub Release](https://github.com/tinyioda/cascctl/releases), tagged `v0.1.<N>` where `N` is
+that release workflow run's auto-incrementing GitHub Actions run number - always increasing, never
+reused, no manual version bumping (see [CascKit](https://github.com/tinyioda/casckit)'s README for
+the same scheme there). Each release runs the full test suite, then runs `build.sh` to produce all
+4 platform binaries and attaches each as a zipped release asset
+(`cascctl-win-x64.zip`, `cascctl-osx-x64.zip`, `cascctl-osx-arm64.zip`, `cascctl-linux-x64.zip`) -
+the same binaries `./build.sh`/`.\build.ps1` produce locally, just built and published automatically.
+
 ### Running the tests
 
 ```sh
