@@ -50,7 +50,7 @@ dotnet run --project src/cascctl -- <command> ...
 ## Commands
 
 Every command accepts `<storage>` (the path to the CASC storage root) and, where relevant,
-`--product`, `--listfile`, and `--quiet`.
+`--product`, `--listfile`, `--quiet`, and `--log-level` (see [Logging](#logging) below).
 
 ### `extract` - bulk-extract files
 
@@ -70,8 +70,8 @@ relative paths.
 | `--existing <skip\|overwrite\|fail>` | `skip` | What to do when the destination file already exists. `skip` leaves it alone (cheap to resume an interrupted extraction); `overwrite` replaces it; `fail` counts it as an error. |
 | `--dry-run` | off | Scan and report counts without writing any files. |
 | `--jobs <n>` | up to 8, capped to CPU count | Number of files to extract concurrently. |
-| `--progress-interval <n>` | `2000` | Print a progress line every N entries (`0` disables it). |
-| `--quiet` | off | Suppress progress/info output on stderr. |
+| `--progress-interval <n>` | `2000` | Print a progress line every N entries (`0` disables it); these lines are logged at `Info` level, so they're hidden at `Warning`/`Error`. |
+| `--log-level` / `--quiet` | `Info` | See [Logging](#logging) below. |
 
 Two log files are written (appended) to `<output>`: `_skipped.log` (one path per line, entries
 skipped under `--on-missing skip`) and `_errors.log` (`path<TAB>reason` per line, for real
@@ -146,6 +146,37 @@ into place without reaching for a separate downloader:
 ```sh
 cascctl fetch https://example.com/listfiles/mystorage.csv -o listfile.csv
 cascctl extract /path/to/casc/storage ./out --listfile listfile.csv
+```
+
+## Logging
+
+Every command accepts `--log-level <level>` to control how much status/progress chatter it
+prints to stderr. Levels, lowest to highest verbosity:
+
+| Level | Shows |
+|---|---|
+| `Error` | Only real failures. |
+| `Warning` | + things worth knowing that aren't failures (e.g. no `--listfile` given for a storage that needs one). |
+| `Info` (default) | + normal progress: opening the storage, entry counts being scanned/extracted, periodic progress ticks. |
+| `Debug` | + extra diagnostic detail (e.g. resolved entry counts after opening storage). |
+| `Trace` | + one line per file operation (extracted/skipped/failed each individual entry) - the most detail, useful for debugging a specific file. |
+
+`--quiet` is shorthand for `--log-level Error`; it's ignored if `--log-level` is also given
+explicitly. The two aren't independent switches - `--quiet` only exists as a convenient alias for
+the common "just tell me about failures" case.
+
+A command's own result or data output is **never** gated by `--log-level` - only supplementary
+status chatter is. That means: `list`'s printed entries, `info`'s printed fields, and `extract`'s
+final `DONE. total=... extracted=... skipped=... failed=...` summary always print regardless of
+log level, and real errors (a failed `get`/`fetch`, or extract's `_errors.log` pointer when
+`failed > 0`) always print even under `--log-level Error` / `--quiet`, since `Error` is always the
+most-visible level in the scale. Omitting `--log-level` and `--quiet` entirely leaves every
+command's output exactly as it is without them - both are purely opt-in.
+
+```sh
+cascctl extract /path/to/casc/storage ./out --quiet             # errors only
+cascctl extract /path/to/casc/storage ./out --log-level Trace   # one line per file
+cascctl list /path/to/casc/storage --log-level Debug            # a bit more detail on storage setup
 ```
 
 ## Notes

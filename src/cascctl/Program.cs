@@ -27,8 +27,25 @@ internal static class Program
         };
         var quietOption = new Option<bool>("--quiet")
         {
-            Description = "Suppress progress and informational output on stderr."
+            Description = "Suppress progress and informational output on stderr. Shorthand for --log-level Error; ignored if --log-level is also given."
         };
+        var logLevelOption = new Option<LogLevel>("--log-level")
+        {
+            Description = "Verbosity of status/progress output on stderr: Error, Warning, Info (default), Debug, or Trace (most detail, e.g. per-file operations). A command's own result/data output (e.g. list's entries, the final extract summary) is unaffected by this.",
+            DefaultValueFactory = _ => LogLevel.Info
+        };
+
+        // --quiet is sugar for --log-level Error, used only when --log-level wasn't explicitly
+        // given; this keeps the two options from being independent, conflicting verbosity knobs.
+        Log ResolveLog(ParseResult pr)
+        {
+            bool logLevelExplicit = pr.GetResult(logLevelOption) is { Implicit: false };
+            if (!logLevelExplicit && pr.GetValue(quietOption))
+            {
+                return new Log(LogLevel.Error);
+            }
+            return new Log(pr.GetValue(logLevelOption));
+        }
 
         var rootCommand = new RootCommand("cascctl - a cross-platform command-line tool for CASC-format game/application storage.");
 
@@ -63,7 +80,7 @@ internal static class Program
             var extract = new Command("extract", "Bulk-extract files from storage to a destination directory, preserving original paths.")
             {
                 storageArg, outputArg, productOption, listFileOption, maskOption,
-                onMissingOption, existingOption, dryRunOption, jobsOption, progressOption, quietOption
+                onMissingOption, existingOption, dryRunOption, jobsOption, progressOption, quietOption, logLevelOption
             };
             extract.SetAction(parseResult => ExtractCommand.Run(
                 parseResult.GetValue(storageArg)!,
@@ -75,7 +92,7 @@ internal static class Program
                 parseResult.GetValue(existingOption),
                 parseResult.GetValue(dryRunOption),
                 parseResult.GetValue(jobsOption),
-                parseResult.GetValue(quietOption),
+                ResolveLog(parseResult),
                 parseResult.GetValue(progressOption)));
             rootCommand.Add(extract);
         }
@@ -98,7 +115,7 @@ internal static class Program
 
             var list = new Command("list", "Enumerate entries in storage, optionally filtered by --mask.")
             {
-                storageArg, productOption, listFileOption, maskOption, formatOption, longOption, limitOption, quietOption
+                storageArg, productOption, listFileOption, maskOption, formatOption, longOption, limitOption, quietOption, logLevelOption
             };
             list.SetAction(parseResult => ListCommand.Run(
                 parseResult.GetValue(storageArg)!,
@@ -108,7 +125,7 @@ internal static class Program
                 parseResult.GetValue(formatOption),
                 parseResult.GetValue(longOption),
                 parseResult.GetValue(limitOption),
-                parseResult.GetValue(quietOption)));
+                ResolveLog(parseResult)));
             rootCommand.Add(list);
         }
 
@@ -116,13 +133,13 @@ internal static class Program
         {
             var info = new Command("info", "Show storage metadata: product, entry counts, and whether names are resolvable.")
             {
-                storageArg, productOption, listFileOption, quietOption
+                storageArg, productOption, listFileOption, quietOption, logLevelOption
             };
             info.SetAction(parseResult => InfoCommand.Run(
                 parseResult.GetValue(storageArg)!,
                 parseResult.GetValue(productOption),
                 parseResult.GetValue(listFileOption),
-                parseResult.GetValue(quietOption)));
+                ResolveLog(parseResult)));
             rootCommand.Add(info);
         }
 
@@ -135,7 +152,7 @@ internal static class Program
 
             var get = new Command("get", "Extract a single file by --id, --hash, or --name.")
             {
-                storageArg, outputArg, idOption, hashOption, nameOption, productOption, listFileOption, quietOption
+                storageArg, outputArg, idOption, hashOption, nameOption, productOption, listFileOption, quietOption, logLevelOption
             };
             get.SetAction(parseResult => GetCommand.Run(
                 parseResult.GetValue(storageArg)!,
@@ -145,7 +162,7 @@ internal static class Program
                 parseResult.GetValue(nameOption),
                 parseResult.GetValue(listFileOption),
                 parseResult.GetValue(productOption),
-                parseResult.GetValue(quietOption)));
+                ResolveLog(parseResult)));
             rootCommand.Add(get);
         }
 
@@ -160,12 +177,12 @@ internal static class Program
 
             var fetch = new Command("fetch", "Download a file (e.g. a listfile) from a URL to local disk.")
             {
-                urlArg, outputOption, quietOption
+                urlArg, outputOption, quietOption, logLevelOption
             };
             fetch.SetAction(parseResult => FetchCommand.Run(
                 parseResult.GetValue(urlArg)!,
                 parseResult.GetValue(outputOption)!,
-                parseResult.GetValue(quietOption)));
+                ResolveLog(parseResult)));
             rootCommand.Add(fetch);
         }
 

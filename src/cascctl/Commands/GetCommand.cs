@@ -12,16 +12,16 @@ internal static class GetCommand
         string? name,
         string? listFile,
         string? product,
-        bool quiet)
+        Log log)
     {
         int specified = (id is not null ? 1 : 0) + (hash is not null ? 1 : 0) + (name is not null ? 1 : 0);
         if (specified != 1)
         {
-            Console.Error.WriteLine("Specify exactly one of --id, --hash, or --name.");
+            log.Error("Specify exactly one of --id, --hash, or --name.");
             return 1;
         }
 
-        var (handler, _, _) = StorageOpener.Open(storagePath, product, listFile, quiet);
+        var (handler, _, _) = StorageOpener.Open(storagePath, product, listFile, log);
 
         Stream stream;
         try
@@ -32,7 +32,7 @@ internal static class GetCommand
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Could not open the requested file: {ex.Message}");
+            log.Error($"Could not open the requested file: {ex.Message}");
             return 2;
         }
 
@@ -44,10 +44,7 @@ internal static class GetCommand
             stream.CopyTo(outFile);
         }
 
-        if (!quiet)
-        {
-            Console.Error.WriteLine($"Wrote {outputFile}");
-        }
+        log.Info($"Wrote {outputFile}");
         return 0;
     }
 }

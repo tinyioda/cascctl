@@ -18,13 +18,13 @@ internal static class ExtractCommand
         ExistingPolicy existing,
         bool dryRun,
         int jobs,
-        bool quiet,
+        Log log,
         int progressInterval)
     {
-        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, quiet);
-        if (!namesResolved && !quiet)
+        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, log);
+        if (!namesResolved)
         {
-            Console.Error.WriteLine("Note: no --listfile given and this storage's root does not self-describe names; entries will be addressable by numeric ID only and skipped during extraction.");
+            log.Warning("Note: no --listfile given and this storage's root does not self-describe names; entries will be addressable by numeric ID only and skipped during extraction.");
         }
 
         Directory.CreateDirectory(outputDir);
@@ -37,19 +37,16 @@ internal static class ExtractCommand
 
         long total = entries.Count, processed = 0, extracted = 0, skipped = 0, failed = 0;
 
-        if (!quiet)
-        {
-            Console.Error.WriteLine($"{(dryRun ? "Scanning" : "Extracting")} {total} matching entries" + (jobs > 1 && !dryRun ? $" ({jobs} parallel workers)" : "") + "...");
-        }
+        log.Info($"{(dryRun ? "Scanning" : "Extracting")} {total} matching entries" + (jobs > 1 && !dryRun ? $" ({jobs} parallel workers)" : "") + "...");
 
         void Report()
         {
-            if (!quiet && progressInterval > 0)
+            if (progressInterval > 0)
             {
                 long p = Interlocked.Read(ref processed);
                 if (p % progressInterval == 0)
                 {
-                    Console.Error.WriteLine($"... {p}/{total} processed, {Interlocked.Read(ref extracted)} extracted, {Interlocked.Read(ref skipped)} skipped, {Interlocked.Read(ref failed)} failed");
+                    log.Info($"... {p}/{total} processed, {Interlocked.Read(ref extracted)} extracted, {Interlocked.Read(ref skipped)} skipped, {Interlocked.Read(ref failed)} failed");
                 }
             }
         }
@@ -66,11 +63,13 @@ internal static class ExtractCommand
                 if (existing == ExistingPolicy.Skip)
                 {
                     Interlocked.Increment(ref skipped);
+                    log.Trace($"skipped (already exists): {entry.File.FullName}");
                     return;
                 }
 
                 lock (logLock) { errLog.WriteLine($"{entry.File.FullName}\tALREADY_EXISTS"); }
                 Interlocked.Increment(ref failed);
+                log.Trace($"failed (already exists): {entry.File.FullName}");
                 return;
             }
 
@@ -81,11 +80,13 @@ internal static class ExtractCommand
                 {
                     lock (logLock) { errLog.WriteLine($"{entry.File.FullName}\tMISSING_DATA"); }
                     Interlocked.Increment(ref failed);
+                    log.Trace($"failed (data unavailable): {entry.File.FullName}");
                 }
                 else
                 {
                     lock (logLock) { skipLog.WriteLine(entry.File.FullName); }
                     Interlocked.Increment(ref skipped);
+                    log.Trace($"skipped (data unavailable): {entry.File.FullName}");
                 }
                 return;
             }
@@ -93,6 +94,7 @@ internal static class ExtractCommand
             if (dryRun)
             {
                 Interlocked.Increment(ref extracted);
+                log.Trace($"would extract: {entry.File.FullName}");
                 return;
             }
 
@@ -102,11 +104,13 @@ internal static class ExtractCommand
                 using var outFile = File.Create(outPath);
                 stream.CopyTo(outFile);
                 Interlocked.Increment(ref extracted);
+                log.Trace($"extracted: {entry.File.FullName} -> {outPath}");
             }
             catch (Exception ex)
             {
                 lock (logLock) { errLog.WriteLine($"{entry.File.FullName}\t{ex.GetType().Name}: {ex.Message}"); }
                 Interlocked.Increment(ref failed);
+                log.Trace($"failed ({ex.GetType().Name}): {entry.File.FullName}");
             }
         }
 

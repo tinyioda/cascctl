@@ -4,7 +4,7 @@ namespace CascCtl.Commands;
 /// wherever a given storage format's community hosts one, so it can be passed to --listfile.</summary>
 internal static class FetchCommand
 {
-    public static int Run(string url, string output, bool quiet)
+    public static int Run(string url, string output, Log log)
     {
         string resolvedOut = LongPath.Resolve(output);
         string? dir = Path.GetDirectoryName(resolvedOut);
@@ -24,14 +24,11 @@ internal static class FetchCommand
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Fetch failed: {ex.Message}");
+            log.Error($"Fetch failed: {ex.Message}");
             return 1;
         }
 
-        if (!quiet)
-        {
-            Console.Error.WriteLine($"Saved {url} -> {output}");
-        }
+        log.Info($"Saved {url} -> {output}");
         return 0;
     }
 }

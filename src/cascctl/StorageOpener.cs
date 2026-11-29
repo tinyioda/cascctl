@@ -10,16 +10,13 @@ namespace CascCtl;
 internal static class StorageOpener
 {
     public static (CASCHandler Handler, CASCFolder Root, bool NamesResolved) Open(
-        string storagePath, string? product, string? listFile, bool quiet)
+        string storagePath, string? product, string? listFile, Log log)
     {
         CASCConfig.ThrowOnFileNotFound = false;
         CASCConfig.ThrowOnMissingDecryptionKey = false;
         CASCConfig.ValidateData = false;
 
-        if (!quiet)
-        {
-            Console.Error.WriteLine($"Opening storage: {storagePath}" + (product is null ? "" : $" (product: {product})"));
-        }
+        log.Info($"Opening storage: {storagePath}" + (product is null ? "" : $" (product: {product})"));
 
         // CascLib writes unconditional timing diagnostics straight to Console.Out (PerfCounter),
         // with no public option to disable it. That's harmless for extract's own progress-to-
@@ -74,6 +71,8 @@ internal static class StorageOpener
             "CreateStorageTree", BindingFlags.NonPublic | BindingFlags.Instance)
             ?? throw new MissingMethodException("CASCLib.RootHandlerBase.CreateStorageTree not found");
         var root = (CASCFolder)createTreeMethod.Invoke(handler.Root, null)!;
+
+        log.Debug($"Root entry count: {handler.Root.Count}, names resolved: {namesResolved}");
 
         return (handler, root, namesResolved);
     }

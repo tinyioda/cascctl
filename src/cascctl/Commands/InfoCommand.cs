@@ -2,9 +2,9 @@ namespace CascCtl.Commands;
 
 internal static class InfoCommand
 {
-    public static int Run(string storagePath, string? product, string? listFile, bool quiet)
+    public static int Run(string storagePath, string? product, string? listFile, Log log)
     {
-        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, quiet);
+        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, log);
 
         int fileCount = 0, folderCount = 0;
         void CountTree(CASCLib.CASCFolder f)

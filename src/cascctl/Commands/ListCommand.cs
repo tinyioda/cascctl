@@ -15,12 +15,12 @@ internal static class ListCommand
         ListFormat format,
         bool includeSize,
         int? limit,
-        bool quiet)
+        Log log)
     {
-        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, quiet);
-        if (!namesResolved && !quiet)
+        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, log);
+        if (!namesResolved)
         {
-            Console.Error.WriteLine("Note: no --listfile given and this storage's root does not self-describe names; nothing to list by path.");
+            log.Warning("Note: no --listfile given and this storage's root does not self-describe names; nothing to list by path.");
         }
 
         var maskRegex = Glob.ToRegex(mask);
