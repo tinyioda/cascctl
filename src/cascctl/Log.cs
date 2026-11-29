@@ -1,6 +1,10 @@
 namespace CascCtl;
 
-internal enum LogLevel { Error, Warning, Info, Debug, Trace }
+// Public (not internal) only so xUnit's [Theory]/[InlineData] can use it as a test parameter type
+// across the InternalsVisibleTo boundary - C# forbids a public member exposing a less-visible
+// type even to a friend assembly (CS0051). Still a CLI-internal concept; cascctl isn't published
+// as a library, so this has no real API-surface implication.
+public enum LogLevel { Error, Warning, Info, Debug, Trace }
 
 /// <summary>Tiny leveled logger. All log output goes to stderr, keeping stdout free for a
 /// command's actual data (e.g. `list`'s entries, `info`'s fields). A command's own result or

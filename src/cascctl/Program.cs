@@ -8,6 +8,15 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        var rootCommand = BuildRootCommand();
+        return await rootCommand.Parse(args).InvokeAsync();
+    }
+
+    /// <summary>Builds the full command tree. Exposed (via <c>InternalsVisibleTo</c>) so tests can
+    /// parse arguments and inspect bound option values - e.g. confirming a flag's default - without
+    /// actually invoking a command.</summary>
+    internal static RootCommand BuildRootCommand()
+    {
         var storageArg = new Argument<string>("storage")
         {
             Description = "Path to the CASC storage root (the folder containing .build.info)."
@@ -36,16 +45,10 @@ internal static class Program
             DefaultValueFactory = _ => LogLevel.Info
         };
 
-        // --quiet is sugar for --log-level Error, used only when --log-level wasn't explicitly
-        // given; this keeps the two options from being independent, conflicting verbosity knobs.
         Log ResolveLog(ParseResult pr)
         {
             bool logLevelExplicit = pr.GetResult(logLevelOption) is { Implicit: false };
-            if (!logLevelExplicit && pr.GetValue(quietOption))
-            {
-                return new Log(LogLevel.Error);
-            }
-            return new Log(pr.GetValue(logLevelOption));
+            return new Log(ResolveLogLevel(logLevelExplicit, pr.GetValue(logLevelOption), pr.GetValue(quietOption)));
         }
 
         var rootCommand = new RootCommand("cascctl - a cross-platform command-line tool for CASC-format game/application storage.");
@@ -260,6 +263,18 @@ internal static class Program
             rootCommand.Add(unpack);
         }
 
-        return await rootCommand.Parse(args).InvokeAsync();
+        return rootCommand;
+    }
+
+    /// <summary>--quiet is sugar for --log-level Error, used only when --log-level wasn't
+    /// explicitly given; this keeps the two options from being independent, conflicting verbosity
+    /// knobs. Extracted as a pure function so this precedence rule is directly unit-testable.</summary>
+    internal static LogLevel ResolveLogLevel(bool logLevelExplicit, LogLevel logLevelValue, bool quietValue)
+    {
+        if (!logLevelExplicit && quietValue)
+        {
+            return LogLevel.Error;
+        }
+        return logLevelValue;
     }
 }

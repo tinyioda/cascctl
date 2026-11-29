@@ -59,6 +59,17 @@ Or just build and run from source directly:
 dotnet run --project src/cascctl -- <command> ...
 ```
 
+### Running the tests
+
+```sh
+dotnet test
+```
+
+Runs the `CascCtl.Tests` suite (xUnit) from the repo root via `cascctl.slnx`. These cover flag
+parsing/defaults, the `Log`/`LogLoggerAdapter` level-filtering logic, and `pack`/`unpack` exit
+codes and round-tripping - all self-contained, no real CASC storage needed. (CascKit's own test
+suite, in its own repo, covers the actual CASC-reading engine the same way.)
+
 ## Commands
 
 Every command accepts `<storage>` (the path to the CASC storage root) and, where relevant,

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/cascctl/cascctl.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CascCtl.Tests/CascCtl.Tests.csproj" />
+  </Folder>
+  <Project Path="../casckit/src/CascKit/CascKit.csproj" />
+</Solution>

@@ -5,3 +5,4 @@ publish/
 .vs/
 *.log
 *.csv
+TestResults/
