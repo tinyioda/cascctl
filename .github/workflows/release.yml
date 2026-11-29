@@ -1,0 +1,57 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # cascctl references CascKit via a ProjectReference to a sibling checkout (see README.md),
+      # so this checks out both repos side by side under the workspace root, same as local dev.
+      - uses: actions/checkout@v4
+        with:
+          path: cascctl
+
+      - uses: actions/checkout@v4
+        with:
+          repository: tinyioda/casckit
+          path: casckit
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Compute version
+        id: version
+        run: echo "version=0.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - run: dotnet test
+        working-directory: cascctl
+
+      # Publishing all 4 RIDs' self-contained single-file binaries works from a single host OS -
+      # that's the point of --self-contained + an explicit -r <rid>, so one Linux runner builds
+      # win-x64/osx-x64/osx-arm64/linux-x64 without needing a build matrix.
+      - run: ./build.sh
+        working-directory: cascctl
+
+      - name: Zip each platform's binary
+        working-directory: cascctl/publish
+        run: |
+          for rid in win-x64 osx-x64 osx-arm64 linux-x64; do
+            (cd "$rid" && zip -r "../cascctl-${rid}.zip" .)
+          done
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: cascctl
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            publish/cascctl-*.zip \
+            --title "v${{ steps.version.outputs.version }}" \
+            --notes "Automated release from $GITHUB_SHA."
