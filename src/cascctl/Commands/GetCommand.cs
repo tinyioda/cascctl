@@ -1,10 +1,11 @@
 using System.Globalization;
+using CascKit;
 
 namespace CascCtl.Commands;
 
 internal static class GetCommand
 {
-    public static int Run(
+    public static async Task<int> Run(
         string storagePath,
         string outputFile,
         int? id,
@@ -12,7 +13,8 @@ internal static class GetCommand
         string? name,
         string? listFile,
         string? product,
-        Log log)
+        Log log,
+        CancellationToken ct)
     {
         int specified = (id is not null ? 1 : 0) + (hash is not null ? 1 : 0) + (name is not null ? 1 : 0);
         if (specified != 1)
@@ -21,14 +23,14 @@ internal static class GetCommand
             return 1;
         }
 
-        var (handler, _, _) = StorageOpener.Open(storagePath, product, listFile, log);
+        var storage = await CascStorage.OpenAsync(storagePath, product, listFile, new LogLoggerAdapter(log), ct);
 
         Stream stream;
         try
         {
-            stream = id is not null ? handler.OpenFile(id.Value)
-                : hash is not null ? handler.OpenFile(ulong.Parse(hash, NumberStyles.HexNumber, CultureInfo.InvariantCulture))
-                : handler.OpenFile(name!);
+            stream = id is not null ? storage.Handler.OpenFile(id.Value)
+                : hash is not null ? storage.Handler.OpenFile(ulong.Parse(hash, NumberStyles.HexNumber, CultureInfo.InvariantCulture))
+                : storage.Handler.OpenFile(name!);
         }
         catch (Exception ex)
         {
@@ -41,7 +43,7 @@ internal static class GetCommand
             string resolvedOut = LongPath.Resolve(outputFile);
             Directory.CreateDirectory(Path.GetDirectoryName(resolvedOut) is { Length: > 0 } dir ? dir : ".");
             using var outFile = File.Create(resolvedOut);
-            stream.CopyTo(outFile);
+            await stream.CopyToAsync(outFile, ct);
         }
 
         log.Info($"Wrote {outputFile}");

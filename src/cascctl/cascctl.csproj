@@ -15,8 +15,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CascLib" Version="1.0.23" />
     <PackageReference Include="System.CommandLine" Version="3.0.0" />
+  </ItemGroup>
+
+  <!--
+    cascctl's CASC-reading logic lives in CascKit (https://github.com/tinyioda/casckit), a
+    separate, CLI-agnostic library. There's no published package feed for it yet, so for now this
+    is a plain ProjectReference to a sibling checkout: clone both repos as siblings under the same
+    parent directory (…/casckit and …/cascctl) and this path resolves. See README.md for the exact
+    layout. Once CascKit is published as a NuGet package, this should become a PackageReference
+    instead.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\casckit\src\CascKit\CascKit.csproj" />
   </ItemGroup>
 
 </Project>

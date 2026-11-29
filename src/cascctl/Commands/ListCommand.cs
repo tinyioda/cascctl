@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CASCLib;
+using CascKit;
 
 namespace CascCtl.Commands;
 
@@ -7,7 +8,7 @@ internal enum ListFormat { Text, Json }
 
 internal static class ListCommand
 {
-    public static int Run(
+    public static async Task<int> Run(
         string storagePath,
         string mask,
         string? listFile,
@@ -15,44 +16,42 @@ internal static class ListCommand
         ListFormat format,
         bool includeSize,
         int? limit,
-        Log log)
+        Log log,
+        CancellationToken ct)
     {
-        var (handler, root, namesResolved) = StorageOpener.Open(storagePath, product, listFile, log);
-        if (!namesResolved)
+        var storage = await CascStorage.OpenAsync(storagePath, product, listFile, new LogLoggerAdapter(log), ct);
+        if (!storage.NamesResolved)
         {
             log.Warning("Note: no --listfile given and this storage's root does not self-describe names; nothing to list by path.");
         }
 
         var maskRegex = Glob.ToRegex(mask);
-        IEnumerable<(string Path, CASCFile File)> entries = StorageOpener.Walk(root).Where(e => maskRegex.IsMatch(e.Path));
-        if (limit is { } n)
-        {
-            entries = entries.Take(n);
-        }
+        bool first = true;
+        int count = 0;
+        if (format == ListFormat.Json) Console.Write("[");
 
-        if (format == ListFormat.Json)
+        await foreach (var (path, file) in storage.WalkAsync(ct))
         {
-            Console.Write("[");
-            bool first = true;
-            foreach (var (path, file) in entries)
+            if (!maskRegex.IsMatch(path)) continue;
+            if (limit is { } n && count >= n) break;
+            count++;
+
+            if (format == ListFormat.Json)
             {
                 if (!first) Console.Write(",");
                 first = false;
                 var obj = includeSize
-                    ? new { path, hash = file.Hash.ToString("X16"), size = SafeSize(file, handler) }
+                    ? new { path, hash = file.Hash.ToString("X16"), size = SafeSize(file, storage.Handler) }
                     : (object)new { path, hash = file.Hash.ToString("X16") };
                 Console.Write(JsonSerializer.Serialize(obj));
             }
-            Console.WriteLine("]");
-        }
-        else
-        {
-            foreach (var (path, file) in entries)
+            else
             {
-                Console.WriteLine(includeSize ? $"{SafeSize(file, handler),14}  {path}" : path);
+                Console.WriteLine(includeSize ? $"{SafeSize(file, storage.Handler),14}  {path}" : path);
             }
         }
 
+        if (format == ListFormat.Json) Console.WriteLine("]");
         return 0;
     }
 

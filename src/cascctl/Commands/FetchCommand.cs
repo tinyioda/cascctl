@@ -1,10 +1,12 @@
+using CascKit;
+
 namespace CascCtl.Commands;
 
 /// <summary>Generic convenience downloader, mainly intended for grabbing a listfile CSV from
 /// wherever a given storage format's community hosts one, so it can be passed to --listfile.</summary>
 internal static class FetchCommand
 {
-    public static int Run(string url, string output, Log log)
+    public static async Task<int> Run(string url, string output, Log log, CancellationToken ct)
     {
         string resolvedOut = LongPath.Resolve(output);
         string? dir = Path.GetDirectoryName(resolvedOut);
@@ -16,11 +18,11 @@ internal static class FetchCommand
         try
         {
             using var http = new HttpClient();
-            using var response = http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
+            using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
-            using var src = response.Content.ReadAsStream();
+            using var src = await response.Content.ReadAsStreamAsync(ct);
             using var dst = File.Create(resolvedOut);
-            src.CopyTo(dst);
+            await src.CopyToAsync(dst, ct);
         }
         catch (Exception ex)
         {

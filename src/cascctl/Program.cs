@@ -1,11 +1,12 @@
 ﻿using System.CommandLine;
 using CascCtl.Commands;
+using CascKit;
 
 namespace CascCtl;
 
 internal static class Program
 {
-    private static int Main(string[] args)
+    private static async Task<int> Main(string[] args)
     {
         var storageArg = new Argument<string>("storage")
         {
@@ -86,7 +87,7 @@ internal static class Program
                 storageArg, outputArg, productOption, listFileOption, maskOption,
                 onMissingOption, existingOption, dryRunOption, jobsOption, progressOption, statsOption, quietOption, logLevelOption
             };
-            extract.SetAction(parseResult => ExtractCommand.Run(
+            extract.SetAction((parseResult, ct) => ExtractCommand.Run(
                 parseResult.GetValue(storageArg)!,
                 parseResult.GetValue(outputArg)!,
                 parseResult.GetValue(maskOption)!,
@@ -98,7 +99,8 @@ internal static class Program
                 parseResult.GetValue(jobsOption),
                 ResolveLog(parseResult),
                 parseResult.GetValue(progressOption),
-                parseResult.GetValue(statsOption)));
+                parseResult.GetValue(statsOption),
+                ct));
             rootCommand.Add(extract);
         }
 
@@ -122,7 +124,7 @@ internal static class Program
             {
                 storageArg, productOption, listFileOption, maskOption, formatOption, longOption, limitOption, quietOption, logLevelOption
             };
-            list.SetAction(parseResult => ListCommand.Run(
+            list.SetAction((parseResult, ct) => ListCommand.Run(
                 parseResult.GetValue(storageArg)!,
                 parseResult.GetValue(maskOption)!,
                 parseResult.GetValue(listFileOption),
@@ -130,7 +132,8 @@ internal static class Program
                 parseResult.GetValue(formatOption),
                 parseResult.GetValue(longOption),
                 parseResult.GetValue(limitOption),
-                ResolveLog(parseResult)));
+                ResolveLog(parseResult),
+                ct));
             rootCommand.Add(list);
         }
 
@@ -140,11 +143,12 @@ internal static class Program
             {
                 storageArg, productOption, listFileOption, quietOption, logLevelOption
             };
-            info.SetAction(parseResult => InfoCommand.Run(
+            info.SetAction((parseResult, ct) => InfoCommand.Run(
                 parseResult.GetValue(storageArg)!,
                 parseResult.GetValue(productOption),
                 parseResult.GetValue(listFileOption),
-                ResolveLog(parseResult)));
+                ResolveLog(parseResult),
+                ct));
             rootCommand.Add(info);
         }
 
@@ -159,7 +163,7 @@ internal static class Program
             {
                 storageArg, outputArg, idOption, hashOption, nameOption, productOption, listFileOption, quietOption, logLevelOption
             };
-            get.SetAction(parseResult => GetCommand.Run(
+            get.SetAction((parseResult, ct) => GetCommand.Run(
                 parseResult.GetValue(storageArg)!,
                 parseResult.GetValue(outputArg)!,
                 parseResult.GetValue(idOption),
@@ -167,7 +171,8 @@ internal static class Program
                 parseResult.GetValue(nameOption),
                 parseResult.GetValue(listFileOption),
                 parseResult.GetValue(productOption),
-                ResolveLog(parseResult)));
+                ResolveLog(parseResult),
+                ct));
             rootCommand.Add(get);
         }
 
@@ -184,10 +189,11 @@ internal static class Program
             {
                 urlArg, outputOption, quietOption, logLevelOption
             };
-            fetch.SetAction(parseResult => FetchCommand.Run(
+            fetch.SetAction((parseResult, ct) => FetchCommand.Run(
                 parseResult.GetValue(urlArg)!,
                 parseResult.GetValue(outputOption)!,
-                ResolveLog(parseResult)));
+                ResolveLog(parseResult),
+                ct));
             rootCommand.Add(fetch);
         }
 
@@ -213,13 +219,14 @@ internal static class Program
             {
                 inputArg, outputArg, maskOption, existingOption, jobsOption, quietOption, logLevelOption
             };
-            pack.SetAction(parseResult => PackCommand.Run(
+            pack.SetAction((parseResult, ct) => PackCommand.Run(
                 parseResult.GetValue(inputArg)!,
                 parseResult.GetValue(outputArg)!,
                 parseResult.GetValue(maskOption)!,
                 parseResult.GetValue(existingOption),
                 parseResult.GetValue(jobsOption),
-                ResolveLog(parseResult)));
+                ResolveLog(parseResult),
+                ct));
             rootCommand.Add(pack);
         }
 
@@ -242,16 +249,17 @@ internal static class Program
             {
                 packArg, outputArg, maskOption, existingOption, jobsOption, quietOption, logLevelOption
             };
-            unpack.SetAction(parseResult => UnpackCommand.Run(
+            unpack.SetAction((parseResult, ct) => UnpackCommand.Run(
                 parseResult.GetValue(packArg)!,
                 parseResult.GetValue(outputArg)!,
                 parseResult.GetValue(maskOption)!,
                 parseResult.GetValue(existingOption),
                 parseResult.GetValue(jobsOption),
-                ResolveLog(parseResult)));
+                ResolveLog(parseResult),
+                ct));
             rootCommand.Add(unpack);
         }
 
-        return rootCommand.Parse(args).Invoke();
+        return await rootCommand.Parse(args).InvokeAsync();
     }
 }

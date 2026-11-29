@@ -6,8 +6,11 @@ their asset data. `cascctl` can enumerate, inspect, and extract files from a loc
 directory on Windows, macOS, and Linux, and also has its own simple pack/unpack archive format
 (see [`pack`/`unpack`](#pack--unpack---cascctls-own-archive-format-not-a-real-casc-storage) below).
 
-It's a thin, scriptable front end over a pure-managed CASC reader - no native dependencies, no
-installer, just a single executable.
+It's a thin, scriptable front end: all the actual CASC-reading logic (opening storage, extraction,
+the pack/unpack archive format) lives in [CascKit](https://github.com/tinyioda/casckit), a
+separate, CLI-agnostic class library this tool depends on. cascctl itself is just argument
+parsing, console output formatting, and progress/log display over that library - no native
+dependencies, no installer, just a single executable.
 
 ## What is CASC storage?
 
@@ -30,13 +33,21 @@ one you want with `--product` (the available codes are listed in the storage's `
 Requires the [.NET SDK](https://dotnet.microsoft.com/download) (10.0 or later) to build from
 source. No SDK is needed to just run a published binary.
 
+Building from source currently also requires a sibling checkout of
+[CascKit](https://github.com/tinyioda/casckit) - there's no published package feed for it yet, so
+cascctl's project references it by relative path. Clone both repos as siblings under the same
+parent directory:
+
 ```sh
+git clone https://github.com/tinyioda/casckit.git
 git clone https://github.com/tinyioda/cascctl.git
 cd cascctl
 ./build.sh      # macOS / Linux
 # or
 .\build.ps1     # Windows (PowerShell)
 ```
+
+(Once CascKit is published as a NuGet package, this sibling-checkout step goes away.)
 
 This publishes self-contained, single-file binaries for `win-x64`, `osx-x64`, `osx-arm64`, and
 `linux-x64` into `publish/<rid>/cascctl[.exe]`. Each one is fully standalone - no .NET runtime
@@ -243,7 +254,8 @@ count). What's actually in place, and what was measured, against a real local st
 
 - Output directories are created once per run and cached in memory rather than re-checked on
   every file (this must be done carefully under concurrency - see the comment on
-  `ExtractCommand.EnsureDirectory` for a real race this caching introduced and how it's avoided).
+  `CascStorage.Extract`'s `EnsureDirectory` in [CascKit](https://github.com/tinyioda/casckit) for
+  a real race this caching introduced and how it's avoided).
 - Large files are copied with a 256 KiB buffer instead of the default ~80 KiB.
 - Trace-level per-file log lines are skipped entirely (no string formatting) unless
   `--log-level Trace` is actually on, so the logging feature has no hot-path cost at default
@@ -267,11 +279,10 @@ count). What's actually in place, and what was measured, against a real local st
 
 ## Dependencies
 
-- [CascLib](https://github.com/WoW-Tools/CascLib) (NuGet package `CascLib`, by TOM_RUS) - a pure
-  managed (no native/P-Invoke) CASC storage reader, which does the actual format parsing. Consumed
-  as a published NuGet package; no source from it is vendored into this repository. Its upstream
-  repository does not carry an explicit license file - it's used here as-is via the public NuGet
-  package it publishes.
+- [CascKit](https://github.com/tinyioda/casckit) - the actual CASC-reading/writing engine (storage
+  opening, extraction, the pack/unpack format). cascctl is a thin CLI layer on top of it; see that
+  repo for its own API and dependencies, including [CascLib](https://github.com/WoW-Tools/CascLib)
+  (by TOM_RUS), the pure-managed CASC reader CascKit itself is built on.
 - [System.CommandLine](https://github.com/dotnet/command-line-api) (Microsoft, MIT) - command-line
   parsing and help-text generation.
 
