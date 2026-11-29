@@ -36,7 +36,7 @@ jobs:
       # Publishing all 4 RIDs' self-contained single-file binaries works from a single host OS -
       # that's the point of --self-contained + an explicit -r <rid>, so one Linux runner builds
       # win-x64/osx-x64/osx-arm64/linux-x64 without needing a build matrix.
-      - run: ./build.sh
+      - run: bash build.sh
         working-directory: cascctl
 
       - name: Zip each platform's binary
