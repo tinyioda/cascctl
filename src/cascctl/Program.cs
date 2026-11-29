@@ -76,11 +76,15 @@ internal static class Program
                 Description = "Print a progress line every N entries (0 disables progress output).",
                 DefaultValueFactory = _ => 2000
             };
+            var statsOption = new Option<bool>("--stats")
+            {
+                Description = "Include a rough running/final total size (MB) alongside the file counts in progress lines and the final summary. Off by default; size is read for free from each written file, except under --dry-run where it costs one extra lookup per entry."
+            };
 
             var extract = new Command("extract", "Bulk-extract files from storage to a destination directory, preserving original paths.")
             {
                 storageArg, outputArg, productOption, listFileOption, maskOption,
-                onMissingOption, existingOption, dryRunOption, jobsOption, progressOption, quietOption, logLevelOption
+                onMissingOption, existingOption, dryRunOption, jobsOption, progressOption, statsOption, quietOption, logLevelOption
             };
             extract.SetAction(parseResult => ExtractCommand.Run(
                 parseResult.GetValue(storageArg)!,
@@ -93,7 +97,8 @@ internal static class Program
                 parseResult.GetValue(dryRunOption),
                 parseResult.GetValue(jobsOption),
                 ResolveLog(parseResult),
-                parseResult.GetValue(progressOption)));
+                parseResult.GetValue(progressOption),
+                parseResult.GetValue(statsOption)));
             rootCommand.Add(extract);
         }
 
@@ -184,6 +189,67 @@ internal static class Program
                 parseResult.GetValue(outputOption)!,
                 ResolveLog(parseResult)));
             rootCommand.Add(fetch);
+        }
+
+        // pack
+        {
+            var inputArg = new Argument<string>("input") { Description = "Directory of files to pack." };
+            var outputArg = new Argument<string>("output") { Description = "Destination pack directory." };
+            var existingOption = new Option<ExistingPolicy>("--existing")
+            {
+                Description = "What to do when a content blob already exists in the destination pack (matched by content hash). 'skip' leaves it alone (default, and always safe - it's the same content); 'overwrite' re-writes it.",
+                DefaultValueFactory = _ => ExistingPolicy.Skip
+            };
+            var jobsOption = new Option<int>("--jobs")
+            {
+                Description = "Number of files to pack concurrently.",
+                DefaultValueFactory = _ => Math.Clamp(Environment.ProcessorCount, 1, 8)
+            };
+
+            var pack = new Command("pack",
+                "Pack a directory of files into a cascctl pack - cascctl's OWN archive format, " +
+                "not a real CASC storage. Only cascctl's own `unpack` can read it back; it will " +
+                "not be recognized by a real game client or other CASC tooling. See the README.")
+            {
+                inputArg, outputArg, maskOption, existingOption, jobsOption, quietOption, logLevelOption
+            };
+            pack.SetAction(parseResult => PackCommand.Run(
+                parseResult.GetValue(inputArg)!,
+                parseResult.GetValue(outputArg)!,
+                parseResult.GetValue(maskOption)!,
+                parseResult.GetValue(existingOption),
+                parseResult.GetValue(jobsOption),
+                ResolveLog(parseResult)));
+            rootCommand.Add(pack);
+        }
+
+        // unpack
+        {
+            var packArg = new Argument<string>("pack") { Description = "A pack directory created by `pack`." };
+            var outputArg = new Argument<string>("output") { Description = "Destination directory." };
+            var existingOption = new Option<ExistingPolicy>("--existing")
+            {
+                Description = "What to do when the destination file already exists. 'skip' leaves it alone (default); 'overwrite' replaces it; 'fail' counts it as an error.",
+                DefaultValueFactory = _ => ExistingPolicy.Skip
+            };
+            var jobsOption = new Option<int>("--jobs")
+            {
+                Description = "Number of files to unpack concurrently.",
+                DefaultValueFactory = _ => Math.Clamp(Environment.ProcessorCount, 1, 8)
+            };
+
+            var unpack = new Command("unpack", "Extract files back out of a cascctl pack created by `pack`.")
+            {
+                packArg, outputArg, maskOption, existingOption, jobsOption, quietOption, logLevelOption
+            };
+            unpack.SetAction(parseResult => UnpackCommand.Run(
+                parseResult.GetValue(packArg)!,
+                parseResult.GetValue(outputArg)!,
+                parseResult.GetValue(maskOption)!,
+                parseResult.GetValue(existingOption),
+                parseResult.GetValue(jobsOption),
+                ResolveLog(parseResult)));
+            rootCommand.Add(unpack);
         }
 
         return rootCommand.Parse(args).Invoke();

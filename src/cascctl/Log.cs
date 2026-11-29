@@ -13,6 +13,10 @@ internal sealed class Log
 
     public Log(LogLevel level) => Level = level;
 
+    /// <summary>Lets a hot path skip building a message (string interpolation, formatting)
+    /// entirely when the level that would show it isn't enabled.</summary>
+    public bool IsEnabled(LogLevel level) => level <= Level;
+
     public void Error(string message) => Write(LogLevel.Error, message);
     public void Warning(string message) => Write(LogLevel.Warning, message);
     public void Info(string message) => Write(LogLevel.Info, message);
